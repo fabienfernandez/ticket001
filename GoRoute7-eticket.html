@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoRoute7 E-Ticket Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  /* ===== BRAND COLORS: change these to match goroute7.com ===== */
+  :root{
+    --bg:#05080f; --card:#0b1220; --card2:#0e1830; --line:#1b2a4a;
+    --cyan:#22e4ff;   /* main accent (brand color) */
+    --green:#2bff9a;  /* secondary accent / success */
+    --amber:#ffb020; --text:#e8f0ff; --mute:#7f93b8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(1200px 600px at 20% -10%,#0f2247 0%,transparent 60%),var(--bg);
+    color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding:24px 16px}
+  .wrap{max-width:980px;margin:0 auto;display:grid;grid-template-columns:320px 1fr;gap:28px;align-items:start}
+  @media(max-width:820px){.wrap{grid-template-columns:1fr}}
+  .panel{background:#0a1020;border:1px solid var(--line);border-radius:14px;padding:18px}
+  .panel h2{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);margin:16px 0 4px}
+  label{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:10px 0 4px}
+  input{width:100%;background:#060b17;border:1px solid var(--line);border-radius:8px;color:var(--text);
+    padding:9px 10px;font-size:14px;outline:none}
+  input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,228,255,.12)}
+  select{width:100%;background:#060b17;border:1px solid var(--line);border-radius:8px;color:var(--text);
+    padding:10px;font-size:14px;outline:none}
+  select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,228,255,.12)}
+  .pnote{font-size:12px;color:var(--amber);margin-top:5px;line-height:1.4}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .btns{display:grid;gap:10px;margin-top:18px}
+  button{cursor:pointer;border:0;border-radius:10px;padding:12px;font-weight:700;font-size:14px;letter-spacing:.04em}
+  .primary{background:linear-gradient(90deg,var(--cyan),var(--green));color:#031018}
+  .ghost{background:transparent;color:var(--cyan);border:1px solid var(--line)}
+  .note{font-size:11px;color:var(--mute);margin-top:12px;line-height:1.5}
+  .found{font-size:12px;color:var(--green);margin-top:6px;min-height:16px}
+
+  /* tabs */
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#060b17;border:1px solid var(--line);border-radius:12px;padding:4px}
+  .tabs button{background:transparent;color:var(--mute);padding:10px 6px;font-size:12px}
+  .tabs button.on{background:linear-gradient(90deg,var(--cyan),var(--green));color:#031018}
+  [data-m="b"] .only-d, [data-m="d"] .only-b{display:none}
+
+  /* ---------- TICKETS ---------- */
+  .stage{display:flex;justify-content:center}
+  .ticket{width:400px;background:linear-gradient(160deg,var(--card2),var(--card) 55%);
+    border:1px solid var(--line);border-radius:22px;position:relative;overflow:hidden;
+    box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 40px rgba(34,228,255,.08);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .ticket::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(34,228,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(34,228,255,.04) 1px,transparent 1px);
+    background-size:22px 22px}
+  .glow{position:absolute;width:220px;height:220px;border-radius:50%;filter:blur(70px);opacity:.28;pointer-events:none}
+  .g1{background:var(--cyan);top:-90px;right:-60px}
+  .g2{background:var(--green);bottom:-100px;left:-70px;opacity:.16}
+  .sec{position:relative;padding:20px 22px}
+  .head{display:flex;justify-content:space-between;align-items:center}
+  .brand{font-family:system-ui,sans-serif;font-weight:900;font-size:22px;letter-spacing:.02em}
+  .brand span{color:var(--cyan)}
+  .badge{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.14em;
+    color:var(--green);border:1px solid rgba(43,255,154,.5);background:rgba(43,255,154,.08);padding:5px 10px;border-radius:99px}
+  .badge.cy{color:var(--cyan);border-color:rgba(34,228,255,.5);background:rgba(34,228,255,.08)}
+  .badge.cy .dot{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+  .tag{font-size:10px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase}
+  .val{font-size:15px;font-weight:700;margin-top:3px;overflow-wrap:break-word}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
+  .route{position:relative;padding-left:26px;margin:4px 0 0}
+  .route::before{content:"";position:absolute;left:6px;top:14px;bottom:16px;border-left:2px dashed var(--cyan);opacity:.6}
+  .stop{position:relative}
+  .stop + .stop{margin-top:16px}
+  .stop::before{content:"";position:absolute;left:-26px;top:3px;width:14px;height:14px;border-radius:50%;border:2px solid var(--cyan);background:var(--card)}
+  .stop.end::before{background:var(--green);border-color:var(--green);box-shadow:0 0 10px var(--green)}
+  .stop .val{font-size:16px;line-height:1.35;word-break:normal;overflow-wrap:normal}
+  .tear{position:relative;height:0;border-top:2px dashed var(--line);margin:0 18px}
+  .tear::before,.tear::after{content:"";position:absolute;top:-14px;width:26px;height:26px;border-radius:50%;background:var(--bg)}
+  .tear::before{left:-31px}.tear::after{right:-31px}
+  .pay{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:2px}
+  .pbox{border:1px solid var(--line);background:rgba(6,11,23,.7);border-radius:10px;padding:9px 10px}
+  .pbox .val{font-size:14px}
+  .pbox.bal{border-color:rgba(255,176,32,.5)}.pbox.bal .val{color:var(--amber)}
+  .pbox.paid .val{color:var(--green)}
+  .qrrow{display:flex;gap:16px;align-items:center}
+  #qr{background:#fff;padding:7px;border-radius:10px;width:98px;height:98px;display:flex;align-items:center;justify-content:center}
+  #qr img,#qr canvas{width:84px!important;height:84px!important}
+  .sup{font-size:12px;line-height:1.8;color:var(--text)}
+  .sup .tag{display:block;margin-bottom:2px}
+  .foot{text-align:center;font-size:11px;letter-spacing:.12em;color:var(--mute);padding:12px 22px 18px}
+  .foot b{color:var(--cyan);font-weight:700}
+  .barcode{height:26px;margin:0 22px 4px;opacity:.55;
+    background:repeating-linear-gradient(90deg,var(--text) 0 2px,transparent 2px 4px,var(--text) 4px 5px,transparent 5px 9px,var(--text) 9px 12px,transparent 12px 14px)}
+
+  /* driver ticket */
+  .box{border:1px solid var(--line);background:rgba(6,11,23,.7);border-radius:12px;padding:12px 14px}
+  .boxhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .chip{font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--cyan);border:1px solid rgba(34,228,255,.45);border-radius:99px;padding:3px 9px;text-transform:uppercase}
+  .plate{display:inline-block;margin-top:8px;background:#f6c91c;color:#101010;font-weight:800;font-size:18px;letter-spacing:.14em;
+    padding:6px 14px;border-radius:7px;border:2px solid #101010;box-shadow:0 0 0 2px #f6c91c}
+  .driver{display:flex;align-items:center;gap:14px}
+  .avatar{flex:0 0 46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-family:system-ui,sans-serif;font-weight:900;font-size:20px;color:#031018;background:linear-gradient(135deg,var(--cyan),var(--green))}
+  .phone{font-size:17px;color:var(--green);letter-spacing:.04em}
+  .callnote{font-size:12px;line-height:1.55;color:var(--mute);border-left:2px solid var(--cyan);padding-left:10px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app" data-m="b">
+
+  <div class="panel">
+    <div class="tabs">
+      <button class="on" id="tab-b">1 · Booking Confirmed</button>
+      <button id="tab-d">2 · Driver Details</button>
+    </div>
+
+    <datalist id="dl-names"></datalist><datalist id="dl-ids"></datalist>
+    <h2>// Booking</h2>
+    <div class="only-d">
+      <label>Recent bookings (last 5)</label>
+      <select id="recent"></select>
+    </div>
+    <label>Customer Name</label><input id="name" placeholder="e.g. Rahul Menon">
+    <label>Booking ID</label>
+    <div class="row" style="grid-template-columns:1fr auto">
+      <input id="bid" placeholder="GR7-1126-003561">
+      <button class="ghost" id="gen" style="padding:0 12px">Auto</button>
+    </div>
+    <div class="found" id="found"></div>
+    <label>Pickup Location</label><input id="from" placeholder="e.g. Trivandrum International Airport">
+    <div class="only-d">
+      <label>Pickup Point / Landmark (optional)</label>
+      <input id="pnote" placeholder="e.g. In front of the parking area">
+    </div>
+    <label class="only-b">Destination</label><input class="only-b" id="to" placeholder="e.g. Munnar">
+    <div class="row">
+      <div><label>Pickup Date</label><input id="pdate" type="date"></div>
+      <div><label>Pickup Time</label><input id="time" type="time"></div>
+    </div>
+    <div class="row only-b">
+      <div><label>Drop-off Date</label><input id="ddate" type="date"></div>
+      <div><label>Passengers</label><input id="pax" type="number" min="1" placeholder="4"></div>
+    </div>
+    <div class="row only-b">
+      <div><label>Total Fare (₹)</label><input id="total" type="number" min="0" placeholder="12000"></div>
+      <div><label>Advance Paid (₹)</label><input id="adv" type="number" min="0" placeholder="3000"></div>
+    </div>
+
+    <div class="only-d">
+      <h2>// Vehicle</h2>
+      <label>Vehicle Model</label>
+      <select id="vsel">
+        <option value="">Select model…</option>
+        <option>Maruthi Dzire</option>
+        <option>Maruthi Ertiga</option>
+        <option>Toyota Etios</option>
+        <option>Toyota Crysta</option>
+        <option>Toyota Innova</option>
+        <option>Urbania</option>
+        <option value="__other">Other (type manually)</option>
+      </select>
+      <input id="vmodel" placeholder="Type vehicle model" style="display:none;margin-top:8px">
+      <label>Registration Number</label><input id="vreg" placeholder="KL 01 AB 1234" autocapitalize="characters">
+      <h2>// Driver</h2>
+      <label>Driver Name</label><input id="dname" placeholder="e.g. Suresh Kumar">
+      <label>Driver Number</label><input id="dphone" type="tel" placeholder="98765 43210">
+    </div>
+
+    <div class="btns">
+      <button class="primary" id="dl">⬇ Download Ticket (PNG)</button>
+      <button class="ghost" id="copy">📋 Copy WhatsApp Text</button>
+      <button class="ghost" id="reset">Reset Form</button>
+    </div>
+    <p class="note" id="hint"></p>
+  </div>
+
+  <div class="stage">
+
+    <!-- ===== 1. BOOKING CONFIRMED ===== -->
+    <div class="ticket" id="ticket-b">
+      <div class="glow g1"></div><div class="glow g2"></div>
+
+      <div class="sec head">
+        <div class="brand">Go<span>Route</span>7</div>
+        <div class="badge"><i class="dot"></i>CONFIRMED</div>
+      </div>
+
+      <div class="sec" style="padding-top:0">
+        <div class="grid2">
+          <div><div class="tag">Passenger</div><div class="val" data-f="name">[Customer Name]</div></div>
+          <div style="text-align:right"><div class="tag">Booking ID</div><div class="val" style="color:var(--cyan)" data-f="bid">[Booking ID]</div></div>
+        </div>
+      </div>
+
+      <div class="sec" style="padding-top:4px;padding-bottom:16px">
+        <div class="route">
+          <div class="stop"><div class="tag">Origin</div><div class="val" data-f="from">[Pickup Location]</div></div>
+          <div class="stop end"><div class="tag">Destination</div><div class="val" data-f="to">[Destination]</div></div>
+        </div>
+      </div>
+
+      <div class="sec" style="padding-top:0">
+        <div class="grid2">
+          <div><div class="tag">Pickup Date</div><div class="val" data-f="pdate">[Date]</div></div>
+          <div><div class="tag">Drop-off Date</div><div class="val" data-f="ddate">[Date]</div></div>
+          <div><div class="tag">Pickup Time</div><div class="val" data-f="time">[Pickup Time]</div></div>
+          <div><div class="tag">Passengers</div><div class="val" data-f="pax">[Number]</div></div>
+        </div>
+      </div>
+
+      <div class="tear"></div>
+
+      <div class="sec">
+        <div class="tag" style="margin-bottom:8px">// Payment Summary</div>
+        <div class="pay">
+          <div class="pbox"><div class="tag">Total</div><div class="val" data-f="total">₹[Amount]</div></div>
+          <div class="pbox paid"><div class="tag">Paid</div><div class="val" data-f="adv">₹[Amount]</div></div>
+          <div class="pbox bal"><div class="tag">Balance</div><div class="val" data-f="bal">₹[Amount]</div></div>
+        </div>
+      </div>
+
+      <div class="sec" style="padding-top:0">
+        <div class="qrrow">
+          <div id="qr"></div>
+          <div class="sup">
+            <span class="tag">Support 24/7</span>
+            📞 <span class="supnum"></span><br>
+            🌐 www.goroute7.com
+          </div>
+        </div>
+      </div>
+
+      <div class="barcode"></div>
+      <div class="foot"><b>Your Journey, Our Responsibility.</b></div>
+    </div>
+
+    <!-- ===== 2. DRIVER & VEHICLE DETAILS ===== -->
+    <div class="ticket" id="ticket-d" style="display:none">
+      <div class="glow g1"></div><div class="glow g2"></div>
+
+      <div class="sec head">
+        <div class="brand">Go<span>Route</span>7</div>
+        <div class="badge cy"><i class="dot"></i>DRIVER ASSIGNED</div>
+      </div>
+
+      <div class="sec" style="padding-top:0">
+        <div class="grid2">
+          <div><div class="tag">Passenger</div><div class="val" data-f="name">[Customer Name]</div></div>
+          <div style="text-align:right"><div class="tag">Booking ID</div><div class="val" style="color:var(--cyan)" data-f="bid">[Booking ID]</div></div>
+        </div>
+      </div>
+
+      <div class="sec" style="padding-top:0;padding-bottom:14px">
+        <div class="box">
+          <div class="boxhead"><div class="tag">🧑‍✈️ Your Driver</div></div>
+          <div class="driver">
+            <div class="avatar" data-f="initial">?</div>
+            <div style="min-width:0">
+              <div class="val" style="font-size:17px;margin-top:0" data-f="dname">[Driver Name]</div>
+              <div class="phone" data-f="dphone">[Driver Number]</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec" style="padding-top:0;padding-bottom:14px">
+        <div class="box">
+          <div class="boxhead"><div class="tag">🚗 Vehicle</div></div>
+          <div class="val" style="font-size:16px;margin-top:0" data-f="vmodel">[Vehicle Model]</div>
+          <div class="plate" data-f="vreg">[Vehicle Number]</div>
+        </div>
+      </div>
+
+      <div class="tear"></div>
+
+      <div class="sec">
+        <div class="tag" style="margin-bottom:8px">// Pickup</div>
+        <div class="route" style="margin-top:0">
+          <div class="stop end"><div class="val" data-f="from">[Pickup Location]</div><div class="pnote" id="t-pnote" style="display:none"></div></div>
+        </div>
+        <div class="grid2" style="margin-top:14px">
+          <div><div class="tag">Date</div><div class="val" data-f="pdate">[Pickup Date]</div></div>
+          <div><div class="tag">Time</div><div class="val" data-f="time">[Pickup Time]</div></div>
+        </div>
+      </div>
+
+      <div class="sec" style="padding-top:0">
+        <div class="callnote">Your driver will contact you before arrival. Please keep your phone available.</div>
+      </div>
+
+      <div class="sec" style="padding-top:0;padding-bottom:6px">
+        <div class="sup"><span class="tag">Support 24/7</span>📞 <span class="supnum"></span> &nbsp;·&nbsp; 🌐 www.goroute7.com</div>
+      </div>
+
+      <div class="barcode" style="margin-top:12px"></div>
+      <div class="foot"><b>Have a safe and comfortable journey!</b></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const QR_LINK = "https://www.goroute7.com";
+  const SUPPORT = "+91 80860 40400";
+  const DEFAULT_FROM = "Trivandrum International Airport";   // used when Pickup Location is left empty
+  const $ = id => document.getElementById(id);
+  const app = $("app");
+  let mode = "b";
+  let suggested = "";   // the auto-filled ID, so we know if it was typed by hand
+
+  document.querySelectorAll(".supnum").forEach(e => e.textContent = SUPPORT);
+  new QRCode($("qr"), {text: QR_LINK, width: 84, height: 84, colorDark: "#05080f", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M});
+
+  /* ---------- formatting ---------- */
+  const fmtDate = v => {
+    if(!v) return null;
+    const [y,m,d] = v.split("-").map(Number);
+    return new Date(y, m-1, d).toLocaleDateString("en-IN", {day:"2-digit", month:"short", year:"numeric"});
+  };
+  const fmtTime = v => {
+    if(!v) return null;
+    let [h,m] = v.split(":").map(Number);
+    const ap = h >= 12 ? "PM" : "AM";
+    h = h % 12 || 12;
+    return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")} ${ap}`;
+  };
+  const inr = n => "₹" + Number(n).toLocaleString("en-IN");
+  const fmtPhone = v => {
+    let d = (v||"").replace(/\D/g, "");
+    if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+    if (d.length === 10) return "+91 " + d.slice(0,5) + " " + d.slice(5);
+    return v.trim();
+  };
+
+  /* ---------- Booking ID: GR7-MMYY-NNNNNN ---------- */
+  const START_ID = 3561, DIGITS = 6;
+  const pad = n => String(n).padStart(DIGITS, "0");
+  const monthYear = () => { const d = new Date(); return String(d.getMonth()+1).padStart(2,"0") + String(d.getFullYear()).slice(2); };
+  const lastId = () => { try { return parseInt(localStorage.getItem("gr7_last"), 10) || null; } catch(e){ return null; } };
+  const saveId = n => { try { localStorage.setItem("gr7_last", String(n)); } catch(e){} };
+  const nextId = () => { const l = lastId(); return "GR7-" + monthYear() + "-" + pad(l ? l + 1 : START_ID); };
+
+  /* ---------- saved bookings (this device only) ---------- */
+  const KEYS = ["name","from","to","pdate","ddate","time","pax","total","adv"];
+  const bkey = id => "gr7_b_" + id.trim().toUpperCase();
+  const saveBooking = () => {
+    const id = $("bid").value.trim(); if(!id) return;
+    const o = {}; KEYS.forEach(k => o[k] = $(k).value);
+    try {
+      localStorage.setItem(bkey(id), JSON.stringify(o));
+      let r = getRecent().filter(x => x.id.toUpperCase() !== id.toUpperCase());
+      r.unshift({id: id, name: $("name").value.trim()});
+      localStorage.setItem("gr7_recent", JSON.stringify(r.slice(0, 5)));
+    } catch(e){}
+    refreshRecent();
+  };
+  const getRecent = () => { try { return JSON.parse(localStorage.getItem("gr7_recent")) || []; } catch(e){ return []; } };
+
+  /* last 5 bookings -> dropdown + typing suggestions */
+  function refreshRecent(){
+    const r = getRecent(), sel = $("recent");
+    sel.innerHTML = "";
+    const first = document.createElement("option");
+    first.value = ""; first.textContent = r.length ? "Choose a recent booking…" : "No saved bookings yet";
+    sel.appendChild(first);
+    $("dl-names").innerHTML = ""; $("dl-ids").innerHTML = "";
+    r.forEach((x, i) => {
+      const o = document.createElement("option");
+      o.value = i; o.textContent = (x.name || "(no name)") + "  ·  " + x.id;
+      sel.appendChild(o);
+      const n = document.createElement("option"); n.value = x.name; n.label = x.id; $("dl-names").appendChild(n);
+      const d = document.createElement("option"); d.value = x.id;   d.label = x.name; $("dl-ids").appendChild(d);
+    });
+  }
+  const loadBooking = id => { try { return JSON.parse(localStorage.getItem(bkey(id))); } catch(e){ return null; } };
+
+  /* ---------- render ---------- */
+  function setAll(key, text){ document.querySelectorAll('[data-f="'+key+'"]').forEach(e => e.textContent = text); }
+  const v = id => $(id).value.trim();
+  const modelVal = () => $("vsel").value === "__other" ? v("vmodel") : $("vsel").value;
+
+  function render(){
+    const bid = v("bid");
+    setAll("name",  v("name") || "[Customer Name]");
+    setAll("bid",   bid ? "#" + bid.replace(/^#/,"") : "[Booking ID]");
+    setAll("from",  v("from") || DEFAULT_FROM);
+    setAll("to",    v("to") || "[Destination]");
+    setAll("pdate", fmtDate($("pdate").value) || "[Date]");
+    setAll("ddate", fmtDate($("ddate").value) || "[Date]");
+    setAll("time",  fmtTime($("time").value) || "[Pickup Time]");
+    setAll("pax",   v("pax") || "[Number]");
+    const t = $("total").value, a = $("adv").value;
+    setAll("total", t !== "" ? inr(t) : "₹[Amount]");
+    setAll("adv",   a !== "" ? inr(a) : "₹[Amount]");
+    setAll("bal",   (t !== "" && a !== "") ? inr(Math.max(0, t - a)) : "₹[Amount]");
+    // driver
+    setAll("dname",  v("dname") || "[Driver Name]");
+    setAll("initial",(v("dname")[0] || "?").toUpperCase());
+    setAll("dphone", v("dphone") ? fmtPhone(v("dphone")) : "[Driver Number]");
+    setAll("vmodel", modelVal() || "[Vehicle Model]");
+    const pn = v("pnote"), pe = $("t-pnote");
+    pe.textContent = pn ? "📌 " + pn : "";
+    pe.style.display = pn ? "" : "none";
+    setAll("vreg",   v("vreg") ? v("vreg").toUpperCase() : "[Vehicle Number]");
+  }
+
+  document.querySelectorAll(".panel input").forEach(i => i.addEventListener("input", render));
+  $("vsel").addEventListener("change", () => {
+    $("vmodel").style.display = $("vsel").value === "__other" ? "" : "none";
+    render();
+  });
+
+  /* typing a saved Booking ID in the Driver tab fills the booking details */
+  function applyBooking(id, quiet){
+    const b = loadBooking(id), f = $("found");
+    if (!b) { f.textContent = quiet ? "" : "No saved booking for this ID on this device. Fill the details manually."; return false; }
+    KEYS.forEach(k => { if (b[k] !== undefined) $(k).value = b[k]; });
+    f.textContent = "✓ Booking found, details filled in";
+    render(); return true;
+  }
+  // type / pick a Booking ID  ->  name and trip details come in
+  $("bid").addEventListener("input", () => {
+    $("found").textContent = "";
+    if (mode !== "d" || !v("bid")) return;
+    applyBooking(v("bid"), v("bid").length < 12);
+  });
+  // type / pick a customer name  ->  Booking ID and trip details come in
+  $("name").addEventListener("input", () => {
+    if (mode !== "d" || !v("name")) return;
+    const x = getRecent().find(r => (r.name || "").toLowerCase() === v("name").toLowerCase());
+    if (x) { $("bid").value = x.id; applyBooking(x.id, true); }
+  });
+  // choose from the last 5 bookings
+  $("recent").addEventListener("change", () => {
+    const x = getRecent()[$("recent").value];
+    if (x) { $("bid").value = x.id; applyBooking(x.id, false); }
+  });
+
+  /* ---------- tabs ---------- */
+  function setMode(m){
+    mode = m; app.dataset.m = m;
+    $("tab-b").classList.toggle("on", m === "b");
+    $("tab-d").classList.toggle("on", m === "d");
+    $("ticket-b").style.display = m === "b" ? "" : "none";
+    $("ticket-d").style.display = m === "d" ? "" : "none";
+    $("found").textContent = "";
+    if (m === "d") {
+      if ($("bid").value === suggested) $("bid").value = "";   // driver tickets use an existing booking's ID
+      $("name").setAttribute("list", "dl-names"); $("bid").setAttribute("list", "dl-ids");
+      $("hint").textContent = "Pick one of the last 5 bookings, or type a Booking ID or customer name. Saved bookings fill in the rest; anything else you can type yourself.";
+    } else {
+      $("name").removeAttribute("list"); $("bid").removeAttribute("list");
+      if (!$("bid").value) { suggested = nextId(); $("bid").value = suggested; }
+      $("hint").textContent = "Balance is calculated automatically. Downloading this ticket saves the booking on this device, so the Driver ticket can be made from the Booking ID.";
+    }
+    render();
+  }
+  $("tab-b").onclick = () => setMode("b");
+  $("tab-d").onclick = () => setMode("d");
+
+  $("gen").onclick = () => { suggested = nextId(); $("bid").value = suggested; render(); };
+
+  $("reset").onclick = () => {
+    document.querySelectorAll(".panel input").forEach(i => i.value = "");
+    $("vsel").value = ""; $("vmodel").style.display = "none"; $("recent").value = "";
+    $("from").value = DEFAULT_FROM;
+    if (mode === "b") { suggested = nextId(); $("bid").value = suggested; }
+    $("found").textContent = "";
+    render();
+  };
+
+  /* ---------- download ---------- */
+  $("dl").onclick = async () => {
+    if (mode === "d" && (!v("dname") || !v("dphone")) && !confirm("Driver name or number is empty. Download anyway?")) return;
+    const btn = $("dl"); btn.textContent = "Rendering…";
+    try {
+      const canvas = await html2canvas($("ticket-" + mode), {backgroundColor: null, scale: 3, useCORS: true});
+      const a = document.createElement("a");
+      const id = (v("bid") || "ticket").replace(/[^\w-]/g, "");
+      a.download = "GoRoute7-" + (mode === "b" ? "Booking-" : "Driver-") + id + ".png";
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      if (mode === "b") {
+        const m = $("bid").value.match(/(\d+)\s*$/);
+        if (m) saveId(parseInt(m[1], 10));   // next booking continues from here
+        saveBooking();
+      }
+    } catch(e){ alert("Could not export. Take a screenshot of the ticket instead."); }
+    btn.textContent = "⬇ Download Ticket (PNG)";
+  };
+
+  /* ---------- WhatsApp text ---------- */
+  function message(){
+    const name = v("name") || "Customer", bid = v("bid") ? "#" + v("bid").replace(/^#/,"") : "";
+    const from = v("from") || DEFAULT_FROM, date = fmtDate($("pdate").value) || "", time = fmtTime($("time").value) || "";
+    if (mode === "b") {
+      return `🌍 *GoRoute7 | Booking Confirmed* ✅\nHello ${name}! 👋 Your booking is confirmed.\n\n🎫 Booking ID: ${bid}\n📍 ${from} → ${v("to") || "-"}\n📅 ${date}  ⏰ ${time}\n\n📞 Support: ${SUPPORT}\n🌐 www.goroute7.com\n✨ Your Journey, Our Responsibility.`;
+    }
+    return `🌍 *GoRoute7 | Driver & Vehicle Details* 🚘\nHello ${name}! 👋 Your journey is scheduled. Here are your driver and vehicle details.\n\n🎫 Booking ID: ${bid}\n🧑‍✈️ ${v("dname")} · ${fmtPhone(v("dphone"))}\n🚗 ${modelVal()} · ${v("vreg").toUpperCase()}\n📍 ${from}${v("pnote") ? " (" + v("pnote") + ")" : ""}\n📅 ${date}  ⏰ ${time}\n\nYour driver will contact you before arrival. Please keep your phone available.\n📞 Support: ${SUPPORT}\n✨ Have a safe and comfortable journey!`;
+  }
+  $("copy").onclick = async () => {
+    const t = message(), b = $("copy"), old = b.textContent;
+    try { await navigator.clipboard.writeText(t); b.textContent = "✓ Copied"; }
+    catch(e){ prompt("Copy this text:", t); }
+    setTimeout(() => b.textContent = old, 1500);
+  };
+
+  /* ---------- start ---------- */
+  suggested = nextId();
+  $("bid").value = suggested;
+  $("from").value = DEFAULT_FROM;
+  refreshRecent();
+  setMode("b");
+</script>
+</body>
+</html>
